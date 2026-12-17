@@ -1,0 +1,382 @@
+import { useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
+import {
+  CheckCircle2,
+  Eye,
+  Moon,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Server,
+  Shield,
+  SlidersHorizontal,
+  Sun,
+} from 'lucide-react'
+import { Badge } from '../components/ui/Badge'
+import { Button } from '../components/ui/Button'
+import { Card, CardContent, CardHeader } from '../components/ui/Card'
+import { ConfirmDialog } from '../components/ui/ConfirmDialog'
+import { LoadingState } from '../components/ui/LoadingState'
+import { useToast } from '../hooks/useToast'
+import { formatTimestamp } from '../utils/formatters'
+
+export function SettingsPage() {
+  const { health, onRefreshHealth, settings, updateSettings, resetSettings } =
+    useOutletContext()
+  const { notify } = useToast()
+
+  const [apiUrlInput, setApiUrlInput] = useState(settings.apiBaseUrl)
+  const [pollInterval, setPollInterval] = useState(settings.healthPollIntervalSec)
+  const [maxUploadMb, setMaxUploadMb] = useState(settings.maxUploadSizeMb)
+  const [urlError, setUrlError] = useState('')
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false)
+  const [previewLoader, setPreviewLoader] = useState(false)
+
+  const handleSaveConnection = (event) => {
+    event.preventDefault()
+    setUrlError('')
+
+    const trimmed = apiUrlInput.trim().replace(/\/+$/, '')
+    try {
+      const parsed = new URL(trimmed)
+      if (!['http:', 'https:'].includes(parsed.protocol)) {
+        setUrlError('URL ต้องขึ้นต้นด้วย http:// หรือ https://')
+        return
+      }
+    } catch {
+      setUrlError('กรุณากรอก URL ให้ถูกต้อง (เช่น http://127.0.0.1:8000)')
+      return
+    }
+
+    const numericLimit = Number(maxUploadMb)
+    if (Number.isNaN(numericLimit) || numericLimit < 1 || numericLimit > 100) {
+      setUrlError('ขีดจำกัดขนาดอัปโหลดต้องอยู่ระหว่าง 1 MB ถึง 100 MB')
+      return
+    }
+
+    updateSettings({
+      apiBaseUrl: trimmed,
+      healthPollIntervalSec: Number(pollInterval),
+      maxUploadSizeMb: numericLimit,
+    })
+
+    notify({
+      title: 'บันทึกการตั้งค่าแล้ว',
+      description: 'อัปเดตที่อยู่ Backend และขีดจำกัดความปลอดภัยเรียบร้อย',
+      variant: 'success',
+    })
+  }
+
+  const handleConfirmReset = () => {
+    resetSettings()
+    setApiUrlInput('http://127.0.0.1:8000')
+    setPollInterval(30)
+    setMaxUploadMb(25)
+    setUrlError('')
+    setConfirmResetOpen(false)
+    notify({
+      title: 'คืนค่าเริ่มต้นแล้ว',
+      description: 'รีเซ็ตการตั้งค่าทั้งหมดกลับเป็นค่าเริ่มต้นเรียบร้อย',
+      variant: 'info',
+    })
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-[#F8FAFC] sm:text-2xl">
+            ตั้งค่าแพลตฟอร์ม
+          </h1>
+          <p className="mt-1 text-sm text-[#94A3B8]">
+            กำหนดค่าการเชื่อมต่อ FastAPI Backend, ขีดจำกัดความปลอดภัยในการอัปโหลด และรูปแบบการแสดงผล
+          </p>
+        </div>
+        <Button
+          variant="danger"
+          size="sm"
+          onClick={() => setConfirmResetOpen(true)}
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          คืนค่าเริ่มต้น
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader
+            title="การเชื่อมต่อ Backend และความปลอดภัยในการอัปโหลด"
+            description="Frontend สื่อสารผ่าน FastAPI Backend เท่านั้น ไม่เชื่อมต่อฐานข้อมูล Supabase โดยตรง"
+          />
+          <CardContent>
+            <form onSubmit={handleSaveConnection} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="api-base-url"
+                  className="block text-xs font-semibold text-[#F8FAFC]"
+                >
+                  URL ของ FastAPI Backend
+                </label>
+                <input
+                  id="api-base-url"
+                  type="text"
+                  value={apiUrlInput}
+                  onChange={(e) => setApiUrlInput(e.target.value)}
+                  placeholder="http://127.0.0.1:8000"
+                  className="mt-1.5 h-9 w-full rounded-lg border border-[#263247] bg-[#0B0F19] px-3 font-mono text-xs text-[#F8FAFC] focus:border-[#38BDF8] focus:outline-none"
+                />
+                <p className="mt-1 text-[11px] text-[#64748B]">
+                  ค่าเริ่มต้นสำหรับการพัฒนาในเครื่อง: http://127.0.0.1:8000
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="poll-interval"
+                    className="block text-xs font-semibold text-[#F8FAFC]"
+                  >
+                    รอบเวลาตรวจสอบสถานะ Backend
+                  </label>
+                  <select
+                    id="poll-interval"
+                    value={pollInterval}
+                    onChange={(e) => setPollInterval(Number(e.target.value))}
+                    className="mt-1.5 h-9 w-full rounded-lg border border-[#263247] bg-[#0B0F19] px-3 text-xs text-[#F8FAFC] focus:border-[#38BDF8] focus:outline-none"
+                  >
+                    <option value={10}>ทุก 10 วินาที</option>
+                    <option value={30}>ทุก 30 วินาที</option>
+                    <option value={60}>ทุก 60 วินาที</option>
+                    <option value={0}>ตรวจสอบด้วยตนเองเท่านั้น</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="max-upload-mb"
+                    className="block text-xs font-semibold text-[#F8FAFC]"
+                  >
+                    ขนาดไฟล์อัปโหลดสูงสุดฝั่งเบราว์เซอร์ (MB)
+                  </label>
+                  <input
+                    id="max-upload-mb"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={maxUploadMb}
+                    onChange={(e) => setMaxUploadMb(e.target.value)}
+                    className="mt-1.5 h-9 w-full rounded-lg border border-[#263247] bg-[#0B0F19] px-3 font-mono text-xs text-[#F8FAFC] focus:border-[#38BDF8] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {urlError && (
+                <p className="text-xs font-medium text-[#FCA5A5]">{urlError}</p>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                <Button type="submit" variant="primary" size="sm">
+                  <Save className="h-3.5 w-3.5" />
+                  บันทึกการตั้งค่า
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={onRefreshHealth}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  ทดสอบ /api/health
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title="การแสดงผลพื้นที่ทำงาน"
+            description="บันทึกเฉพาะในเบราว์เซอร์ของคุณ"
+            badge={<SlidersHorizontal className="h-3.5 w-3.5 text-[#38BDF8]" />}
+          />
+          <CardContent className="space-y-4">
+            {/* สลับโหมดมืด / สว่าง */}
+            <div>
+              <p className="text-xs font-semibold text-[#F8FAFC]">
+                ธีมการแสดงผล (โหมดมืด / สว่าง)
+              </p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ theme: 'dark' })}
+                  className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                    settings.theme !== 'light'
+                      ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#38BDF8]'
+                      : 'border-[#263247] bg-[#0B0F19] text-[#94A3B8] hover:text-[#F8FAFC]'
+                  }`}
+                >
+                  <Moon className="h-3.5 w-3.5" />
+                  โหมดมืด
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ theme: 'light' })}
+                  className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                    settings.theme === 'light'
+                      ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#38BDF8]'
+                      : 'border-[#263247] bg-[#0B0F19] text-[#94A3B8] hover:text-[#F8FAFC]'
+                  }`}
+                >
+                  <Sun className="h-3.5 w-3.5" />
+                  โหมดสว่าง
+                </button>
+              </div>
+            </div>
+
+            <label className="flex cursor-pointer items-start justify-between gap-3 border-t border-[#263247] pt-4">
+              <div>
+                <p className="text-xs font-semibold text-[#F8FAFC]">
+                  คำนวณ SHA-256 อัตโนมัติฝั่งเบราว์เซอร์
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#94A3B8]">
+                  คำนวณค่าแฮชเบื้องต้นทันทีที่เลือกไฟล์
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.autoComputeClientHash}
+                onChange={(e) =>
+                  updateSettings({ autoComputeClientHash: e.target.checked })
+                }
+                className="mt-1 h-4 w-4 accent-[#38BDF8]"
+              />
+            </label>
+
+            <label className="flex cursor-pointer items-start justify-between gap-3 border-t border-[#263247] pt-4">
+              <div>
+                <p className="text-xs font-semibold text-[#F8FAFC]">
+                  ตารางแบบกระชับ (Compact Tables)
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#94A3B8]">
+                  ลดระยะห่างแถวในตารางประวัติเพื่อดูข้อมูลได้มากขึ้น
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.compactTables}
+                onChange={(e) =>
+                  updateSettings({ compactTables: e.target.checked })
+                }
+                className="mt-1 h-4 w-4 accent-[#38BDF8]"
+              />
+            </label>
+
+            <label className="flex cursor-pointer items-start justify-between gap-3 border-t border-[#263247] pt-4">
+              <div>
+                <p className="text-xs font-semibold text-[#F8FAFC]">
+                  แสดงแถบแจ้งเตือนแหล่งที่มาข้อมูล
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#94A3B8]">
+                  แสดงข้อความระบุชัดเจนเมื่อดูโหมดข้อมูลตัวอย่างหรือเซสชัน
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.showDemoDataNotices}
+                onChange={(e) =>
+                  updateSettings({ showDemoDataNotices: e.target.checked })
+                }
+                className="mt-1 h-4 w-4 accent-[#38BDF8]"
+              />
+            </label>
+
+            <div className="border-t border-[#263247] pt-4">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="w-full"
+                onClick={() => setPreviewLoader((prev) => !prev)}
+              >
+                <Eye className="h-3.5 w-3.5 text-[#38BDF8]" />
+                {previewLoader ? 'ซ่อนตัวอย่างหน้าโหลดโมดูล' : 'ดูตัวอย่างหน้าโหลดโมดูล'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {previewLoader && (
+        <LoadingState
+          title="กำลังโหลดโมดูลนิติวิทยาศาสตร์..."
+          description="ตัวอย่างหน้าจอโหลดโมดูลพร้อมวงแหวนสแกน แถบ Magic Bytes และสถานะการทำงาน"
+        />
+      )}
+
+      <Card>
+        <CardHeader
+          title="ข้อมูลสถานะ Backend แบบสด (GET /api/health)"
+          description="ผลลัพธ์ JSON ดิบจากเซิร์ฟเวอร์ FastAPI"
+          badge={
+            <Badge
+              variant={
+                health.status === 'online'
+                  ? 'success'
+                  : health.status === 'checking'
+                    ? 'primary'
+                    : 'error'
+              }
+              dot
+            >
+              {health.status === 'online'
+                ? 'ออนไลน์'
+                : health.status === 'checking'
+                  ? 'กำลังตรวจ'
+                  : 'ออฟไลน์'}
+            </Badge>
+          }
+          action={
+            <div className="flex items-center gap-2 text-[11px] text-[#64748B]">
+              <Server className="h-3.5 w-3.5 text-[#38BDF8]" />
+              <span>ตรวจสอบเมื่อ: {formatTimestamp(health.lastChecked)}</span>
+            </div>
+          }
+        />
+        <CardContent className="space-y-3">
+          <pre className="overflow-x-auto rounded-lg border border-[#263247] bg-[#0B0F19] p-4 font-mono text-xs leading-relaxed text-[#38BDF8]">
+            {health.data
+              ? JSON.stringify(health.data, null, 2)
+              : JSON.stringify(
+                  {
+                    status: health.status,
+                    error: health.error || 'ยังไม่ได้รับการตอบกลับ',
+                    endpoint: `${settings.apiBaseUrl}/api/health`,
+                  },
+                  null,
+                  2,
+                )}
+          </pre>
+          <div className="flex flex-wrap items-center gap-4 text-xs text-[#94A3B8]">
+            <span className="inline-flex items-center gap-1.5">
+              <Shield className="h-3.5 w-3.5 text-[#22C55E]" />
+              ไม่ใช้ AI API ภายนอกและไม่เสียค่า API
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#38BDF8]" />
+              เก็บความลับฐานข้อมูลเฉพาะใน backend/.env เท่านั้น
+            </span>
+          </div>
+        </CardContent>
+      </Card>
+
+      <ConfirmDialog
+        open={confirmResetOpen}
+        title="ยืนยันการคืนค่าเริ่มต้น?"
+        description="ระบบจะรีเซ็ต URL ของ FastAPI กลับเป็น http://127.0.0.1:8000, รอบตรวจสอบทุก 30 วินาที, ขีดจำกัดไฟล์ 25 MB และการตั้งค่าหน้าจอทั้งหมด"
+        confirmLabel="คืนค่าเริ่มต้น"
+        variant="warning"
+        onConfirm={handleConfirmReset}
+        onCancel={() => setConfirmResetOpen(false)}
+      />
+    </div>
+  )
+}
