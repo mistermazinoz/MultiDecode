@@ -256,6 +256,8 @@ export function AudioAnalysisPage() {
 
       {isLoading ? (
         <LoadingState
+          variant="audio"
+          moduleCode="AUDIO_DSP :: LIBROSA_STFT"
           title="กำลังคำนวณ Waveform, Spectrogram, รหัสมอร์ส และบิต LSB..."
           description="ประมวลผลภายในเครื่องด้วย Librosa และ SoundFile"
         />

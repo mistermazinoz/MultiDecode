@@ -12,6 +12,8 @@ export const DEFAULT_SETTINGS = {
   autoComputeClientHash: true,
   showDemoDataNotices: true,
   theme: 'dark', // 'dark' | 'light'
+  loaderDelayMs: 900, // 0 - 3000 ms smooth module loading delay
+  bootSplashMs: 2200, // 0 - 4000 ms intro splash screen before entering MultiDecode
 }
 
 function readStoredSettings() {

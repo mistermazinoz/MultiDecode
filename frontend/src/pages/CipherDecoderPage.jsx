@@ -449,6 +449,7 @@ export function CipherDecoderPage() {
               {isLoading ? (
                 <LoadingState
                   compact
+                  variant="cipher"
                   title={`กำลัง${mode === 'encode' ? 'เข้ารหัส' : 'ถอดรหัส'} ${currentAlgo.name}...`}
                 />
               ) : (

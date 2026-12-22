@@ -338,6 +338,8 @@ export function ImageAnalysisPage() {
 
       {isLoading ? (
         <LoadingState
+          variant="image"
+          moduleCode="IMAGE_FORENSICS :: PILLOW_LSB"
           title="กำลังวิเคราะห์โครงสร้างภาพ EXIF และบิต LSB..."
           description="ประมวลผลอย่างปลอดภัยบน FastAPI ด้วย Pillow และ NumPy"
         />

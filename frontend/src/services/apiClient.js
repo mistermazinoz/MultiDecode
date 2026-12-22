@@ -74,7 +74,7 @@ export async function apiRequest(path, options = {}) {
 }
 
 export function checkBackendHealth(baseUrl) {
-  return apiRequest('/api/health', { baseUrl, timeoutMs: 5000 })
+  return apiRequest('/api/health', { baseUrl, timeoutMs: 8000 })
 }
 
 export function apiUploadFormData(path, formData, options = {}) {

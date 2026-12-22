@@ -140,7 +140,7 @@ export function DashboardPage() {
     return () => {
       cancelled = true
     }
-  }, [settings.apiBaseUrl])
+  }, [settings.apiBaseUrl, health.status])
 
   const isLight = settings.theme === 'light'
   const gridStroke = isLight ? '#E2E8F0' : '#263247'
@@ -325,7 +325,7 @@ export function DashboardPage() {
       {health.status === 'offline' && (
         <ErrorState
           title="ไม่สามารถเชื่อมต่อ FastAPI Backend ได้"
-          description={`ไม่สามารถเข้าถึง ${settings.apiBaseUrl}/api/health (${health.error || 'การเชื่อมต่อถูกปฏิเสธ'}) กรุณาตรวจสอบว่าเซิร์ฟเวอร์ Backend กำลังทำงานอยู่`}
+          description={`ไม่สามารถเข้าถึง ${settings.apiBaseUrl}/api/health (${health.error || 'การเชื่อมต่อถูกปฏิเสธ'}) หากใช้งานผ่าน Render Free เซิร์ฟเวอร์อาจหลับอยู่ กรุณารอสักครู่แล้วกดเชื่อมต่อใหม่`}
           onRetry={() => {
             onRefreshHealth()
             fetchDashboardStats()
@@ -539,11 +539,11 @@ export function DashboardPage() {
       </section>
 
       {/* สถานะ Backend และกิจกรรมล่าสุด */}
-      <section className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card>
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <Card className="flex flex-col xl:col-span-5">
           <CardHeader
             title="สถานะการเชื่อมต่อ Backend"
-            description="ตรวจสอบเซิร์ฟเวอร์ FastAPI แบบสด"
+            description="ตรวจสอบเซิร์ฟเวอร์ FastAPI และโมดูลแบบสด"
             badge={
               <Badge
                 variant={
@@ -571,46 +571,108 @@ export function DashboardPage() {
               </Button>
             }
           />
-          <CardContent className="space-y-3">
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="rounded-lg border border-[#263247] bg-[#0B0F19] p-3">
-                <p className="text-[11px] text-[#64748B]">ที่อยู่ API</p>
-                <p className="mt-1 truncate font-mono text-xs text-[#F8FAFC]">
+          <CardContent className="flex flex-1 flex-col justify-between gap-3.5">
+            <div className="space-y-3">
+              {/* แถวบนเต็มความกว้าง: ที่อยู่ API */}
+              <div className="rounded-lg border border-[#263247] bg-[#0B0F19] px-3.5 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] text-[#64748B]">ที่อยู่ API ปลายทาง</p>
+                  <span className="font-mono text-[10px] text-[#64748B]">
+                    GET /api/health
+                  </span>
+                </div>
+                <p
+                  title={settings.apiBaseUrl}
+                  className="mt-1 truncate font-mono text-xs font-medium text-[#F8FAFC]"
+                >
                   {settings.apiBaseUrl}
                 </p>
               </div>
-              <div className="rounded-lg border border-[#263247] bg-[#0B0F19] p-3">
-                <p className="text-[11px] text-[#64748B]">ความหน่วง (Latency)</p>
-                <p className="mt-1 font-mono text-xs text-[#38BDF8]">
-                  {health.latencyMs !== null ? `${health.latencyMs} ms` : '—'}
-                </p>
+
+              {/* แถวกลาง 2 ช่องสมส่วน: ความหน่วง + Supabase */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-lg border border-[#263247] bg-[#0B0F19] px-3.5 py-3">
+                  <p className="text-[11px] text-[#64748B]">ความหน่วง (Latency)</p>
+                  <p className="mt-1 font-mono text-base font-bold tabular-nums text-[#38BDF8]">
+                    {health.latencyMs !== null ? `${health.latencyMs} ms` : '—'}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-[#263247] bg-[#0B0F19] px-3.5 py-3">
+                  <p className="text-[11px] text-[#64748B]">ฐานข้อมูล Supabase</p>
+                  <div className="mt-1.5 flex items-center gap-1.5">
+                    <span
+                      className={`h-2 w-2 shrink-0 rounded-full ${
+                        health.data?.database_status === 'connected'
+                          ? 'bg-[#22C55E]'
+                          : health.data?.database_status === 'migration_required'
+                            ? 'bg-[#F59E0B]'
+                            : 'bg-[#64748B]'
+                      }`}
+                    />
+                    <span className="truncate text-xs font-semibold text-[#F8FAFC]">
+                      {DB_STATUS_TH[health.data?.database_status] || 'ยังไม่ได้ตั้งค่า'}
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div className="rounded-lg border border-[#263247] bg-[#0B0F19] p-3">
-                <p className="text-[11px] text-[#64748B]">สถานะโมดูล</p>
-                <p className="mt-1 text-xs font-medium text-[#22C55E]">
-                  {health.data ? 'พร้อมใช้งานทุกโมดูล' : 'ไม่ทราบสถานะ'}
-                </p>
-              </div>
-              <div className="rounded-lg border border-[#263247] bg-[#0B0F19] p-3">
-                <p className="text-[11px] text-[#64748B]">ฐานข้อมูล Supabase</p>
-                <p className="mt-1 text-xs text-[#94A3B8]">
-                  {DB_STATUS_TH[health.data?.database_status] || 'ยังไม่ได้ตั้งค่า'}
-                </p>
+
+              {/* แถวล่าง: สถานะเอนจินย่อย 6 โมดูล */}
+              <div className="rounded-lg border border-[#263247] bg-[#0B0F19] px-3.5 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] text-[#64748B]">ความพร้อมของโมดูลฝั่ง Server</p>
+                  <span className="text-[11px] font-medium text-[#22C55E]">
+                    {health.data ? 'พร้อมใช้งานครบ' : 'รอการเชื่อมต่อ'}
+                  </span>
+                </div>
+                <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+                  {[
+                    { key: 'image_analysis', label: 'วิเคราะห์ภาพ' },
+                    { key: 'audio_analysis', label: 'วิเคราะห์เสียง' },
+                    { key: 'steganography', label: 'Stego LSB' },
+                    { key: 'cipher_decoder', label: 'ถอดรหัส' },
+                    { key: 'file_forensics', label: 'ตรวจไฟล์' },
+                    { key: 'database', label: 'ฐานข้อมูล' },
+                  ].map((mod) => {
+                    const st = health.data?.modules?.[mod.key]
+                    const ok = st === 'ready' || st === 'connected'
+                    return (
+                      <div
+                        key={mod.key}
+                        className="flex items-center gap-1.5 rounded-md border border-[#263247] bg-[#111827] px-2 py-1.5 text-[11px]"
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                            ok ? 'bg-[#22C55E]' : 'bg-[#64748B]'
+                          }`}
+                        />
+                        <span className="truncate text-[#94A3B8]">{mod.label}</span>
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-[#263247] bg-[#111827] px-3 py-2 text-[11px] text-[#94A3B8]">
+
+            {/* แถบสรุปด้านล่างยึดติดขอบล่างให้สมส่วนกับการ์ดข้างๆ */}
+            <div className="flex items-center justify-between rounded-lg border border-[#263247] bg-[#111827] px-3.5 py-2 text-[11px] text-[#94A3B8]">
               <span className="flex items-center gap-1.5">
                 <Server className="h-3.5 w-3.5 text-[#38BDF8]" />
-                ตรวจสอบล่าสุด
+                ตรวจสอบล่าสุด:{' '}
+                <strong className="font-medium text-[#F8FAFC]">
+                  {formatRelativeTime(health.lastChecked)}
+                </strong>
               </span>
-              <span className="text-[#F8FAFC]">
-                {formatRelativeTime(health.lastChecked)}
-              </span>
+              <Link
+                to="/settings"
+                className="font-medium text-[#38BDF8] hover:underline"
+              >
+                ตั้งค่า API
+              </Link>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="xl:col-span-2">
+        <Card className="flex flex-col xl:col-span-7">
           <CardHeader
             title="กิจกรรมล่าสุด"
             description="บันทึกการประมวลผลในระบบนิติวิทยาศาสตร์"
@@ -630,7 +692,7 @@ export function DashboardPage() {
             }
           />
           {recentActivities.length === 0 ? (
-            <CardContent>
+            <CardContent className="flex flex-1 items-center justify-center">
               <EmptyState
                 compact
                 icon={Activity}
@@ -639,13 +701,13 @@ export function DashboardPage() {
               />
             </CardContent>
           ) : (
-            <CardContent className="divide-y divide-[#263247] p-0">
+            <CardContent className="max-h-[340px] flex-1 divide-y divide-[#263247] overflow-y-auto p-0">
               {recentActivities.map((act) => (
                 <div
                   key={act.id}
                   className="flex items-start justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-[#1B253A]/35"
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
                     <span
                       className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border ${
                         act.severity === 'warning'
@@ -659,11 +721,14 @@ export function DashboardPage() {
                         <CheckCircle2 className="h-3.5 w-3.5" />
                       )}
                     </span>
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <p className="text-xs font-semibold text-[#F8FAFC]">
                         {act.activity_type || act.type}
                       </p>
-                      <p className="mt-0.5 text-xs text-[#94A3B8]">
+                      <p
+                        title={act.description}
+                        className="mt-0.5 break-words text-xs text-[#94A3B8] [overflow-wrap:anywhere]"
+                      >
                         {act.description}
                       </p>
                     </div>
@@ -781,17 +846,24 @@ export function DashboardPage() {
                       className="transition-colors hover:bg-[#1B253A]/40"
                     >
                       <td
-                        className={`px-5 font-mono font-medium text-[#F8FAFC] ${
+                        className={`max-w-[200px] px-5 font-mono font-medium text-[#F8FAFC] sm:max-w-[260px] ${
                           settings.compactTables ? 'py-2.5' : 'py-3.5'
                         }`}
                       >
-                        {row.filename}
+                        <span
+                          title={row.filename}
+                          className="block truncate"
+                        >
+                          {row.filename}
+                        </span>
                       </td>
-                      <td className="px-4 text-[#94A3B8]">{row.analysis_type}</td>
-                      <td className="px-4 font-mono tabular-nums text-[#94A3B8]">
+                      <td className="whitespace-nowrap px-4 text-[#94A3B8]">
+                        {row.analysis_type}
+                      </td>
+                      <td className="whitespace-nowrap px-4 font-mono tabular-nums text-[#94A3B8]">
                         {formatBytes(row.file_size)}
                       </td>
-                      <td className="px-4">
+                      <td className="whitespace-nowrap px-4">
                         <button
                           type="button"
                           onClick={() => handleCopyHash(row.sha256)}
@@ -801,10 +873,10 @@ export function DashboardPage() {
                           <Copy className="h-3 w-3 opacity-70" />
                         </button>
                       </td>
-                      <td className="px-4">
+                      <td className="whitespace-nowrap px-4">
                         <Badge variant={status.variant}>{status.label}</Badge>
                       </td>
-                      <td className="px-5 text-right text-[#64748B]">
+                      <td className="whitespace-nowrap px-5 text-right text-[#64748B]">
                         {formatRelativeTime(row.created_at)}
                       </td>
                     </tr>

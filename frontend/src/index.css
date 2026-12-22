@@ -271,7 +271,7 @@ html.light .shadow-black\/60 {
 @keyframes md-pulse-soft {
   0%,
   100% {
-    opacity: 0.45;
+    opacity: 0.55;
     transform: scale(0.96);
   }
   50% {
@@ -280,12 +280,76 @@ html.light .shadow-black\/60 {
   }
 }
 
+@keyframes md-eq-bar {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes md-radar-ping {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@keyframes md-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes md-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+@keyframes md-scan-x {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.95;
+  }
+  85% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateX(520%);
+    opacity: 0;
+  }
+}
+
 .animate-md-spin-slow {
-  animation: md-spin-slow 7s linear infinite;
+  animation: md-spin-slow 8s linear infinite;
 }
 
 .animate-md-spin-reverse {
-  animation: md-spin-reverse 4.5s linear infinite;
+  animation: md-spin-reverse 5s linear infinite;
+}
+
+.animate-md-spin-radar {
+  animation: md-spin-slow 3.2s linear infinite;
 }
 
 .animate-md-scan-sweep {
@@ -297,9 +361,30 @@ html.light .shadow-black\/60 {
 }
 
 .animate-md-hex-marquee {
-  animation: md-hex-marquee 14s linear infinite;
+  animation: md-hex-marquee 16s linear infinite;
 }
 
 .animate-md-pulse-soft {
   animation: md-pulse-soft 2s ease-in-out infinite;
+}
+
+.animate-md-eq-bar {
+  transform-origin: bottom;
+  animation: md-eq-bar 0.9s ease-in-out infinite;
+}
+
+.animate-md-radar-ping {
+  animation: md-radar-ping 1.2s cubic-bezier(0, 0, 0.2, 1) forwards;
+}
+
+.animate-md-fade-up {
+  animation: md-fade-up 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-md-shimmer {
+  animation: md-shimmer 1.8s ease-in-out infinite;
+}
+
+.animate-md-scan-x {
+  animation: md-scan-x 2.2s ease-in-out infinite;
 }

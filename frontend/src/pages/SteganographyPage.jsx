@@ -318,6 +318,8 @@ export function SteganographyPage() {
 
       {isLoading ? (
         <LoadingState
+          variant="stego"
+          moduleCode="STEGO_ENGINE :: BITPLANE_SCAN"
           title="กำลังดึงข้อมูลจากบิต LSB..."
           description="กำลังสแกนช่องสัญญาณบน FastAPI Backend"
         />

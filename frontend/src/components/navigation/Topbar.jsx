@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell,
   Check,
   Menu,
   Moon,
   RefreshCw,
-  Search,
   Server,
   Settings,
   Sun,
@@ -14,7 +13,7 @@ import {
   Trash2,
   User,
 } from 'lucide-react'
-import { NAV_ITEMS } from '../../utils/navigation'
+import { getNavItemByPath } from '../../utils/navigation'
 import { formatRelativeTime } from '../../utils/formatters'
 import { Tooltip } from '../ui/Tooltip'
 import { Badge } from '../ui/Badge'
@@ -30,13 +29,13 @@ export function Topbar({
   onClearNotifications,
 }) {
   const navigate = useNavigate()
-  const [query, setQuery] = useState('')
-  const [searchFocused, setSearchFocused] = useState(false)
+  const { pathname } = useLocation()
+  const activeItem = getNavItemByPath(pathname)
+  const ActiveIcon = activeItem.icon
+
   const [notifOpen, setNotifOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
 
-  const searchInputRef = useRef(null)
-  const searchBoxRef = useRef(null)
   const notifRef = useRef(null)
   const profileRef = useRef(null)
 
@@ -45,26 +44,9 @@ export function Topbar({
     [notifications],
   )
 
-  const searchResults = useMemo(() => {
-    const trimmed = query.trim().toLowerCase()
-    if (!trimmed) return NAV_ITEMS
-    return NAV_ITEMS.filter(
-      (item) =>
-        item.label.toLowerCase().includes(trimmed) ||
-        item.title.toLowerCase().includes(trimmed) ||
-        item.description.toLowerCase().includes(trimmed) ||
-        item.keywords.some((kw) => kw.includes(trimmed)),
-    )
-  }, [query])
-
   useEffect(() => {
     const handleKeyDown = (event) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        searchInputRef.current?.focus()
-        setSearchFocused(true)
-      } else if (event.key === 'Escape') {
-        setSearchFocused(false)
+      if (event.key === 'Escape') {
         setNotifOpen(false)
         setProfileOpen(false)
       }
@@ -75,9 +57,6 @@ export function Topbar({
 
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (searchBoxRef.current && !searchBoxRef.current.contains(event.target)) {
-        setSearchFocused(false)
-      }
       if (notifRef.current && !notifRef.current.contains(event.target)) {
         setNotifOpen(false)
       }
@@ -88,12 +67,6 @@ export function Topbar({
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
-
-  const handleSelectNav = (path) => {
-    navigate(path)
-    setQuery('')
-    setSearchFocused(false)
-  }
 
   const statusMeta =
     health.status === 'online'
@@ -119,79 +92,34 @@ export function Topbar({
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[#263247] bg-[#111827]/95 px-4 backdrop-blur-sm lg:px-6">
+      {/* Left: Mobile toggle + Active Module Indicator */}
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <button
           type="button"
           onClick={onOpenMobileMenu}
           aria-label="เปิดเมนูนำทาง"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#263247] bg-[#151D2E] text-[#94A3B8] hover:text-[#F8FAFC] lg:hidden"
+          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#263247] bg-[#151D2E] text-[#94A3B8] hover:text-[#F8FAFC] lg:hidden"
         >
           <Menu className="h-4 w-4" />
         </button>
 
-        <div ref={searchBoxRef} className="relative w-full max-w-md">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onFocus={() => setSearchFocused(true)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && searchResults.length > 0) {
-                e.preventDefault()
-                handleSelectNav(searchResults[0].path)
-              }
-            }}
-            placeholder="ค้นหาโมดูล, เครื่องมือ, LSB, EXIF, Hex, รหัสมอร์ส..."
-            aria-label="ค้นหาโมดูลและเครื่องมือนิติวิทยาศาสตร์"
-            className="h-9 w-full rounded-lg border border-[#263247] bg-[#0B0F19] pr-14 pl-9 text-sm text-[#F8FAFC] placeholder-[#64748B] transition-colors focus:border-[#38BDF8] focus:outline-none"
-          />
-          <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-[#263247] bg-[#151D2E] px-1.5 py-0.5 font-mono text-[10px] text-[#64748B] sm:inline-block">
-            Ctrl K
-          </kbd>
-
-          {searchFocused && (
-            <div className="absolute top-full left-0 z-40 mt-2 w-full overflow-hidden rounded-xl border border-[#263247] bg-[#151D2E] shadow-2xl shadow-black/50">
-              <div className="border-b border-[#263247] px-3 py-2 text-[11px] font-medium text-[#64748B]">
-                ทางลัดด่วน ({searchResults.length})
-              </div>
-              <ul className="max-h-72 overflow-y-auto py-1">
-                {searchResults.length === 0 ? (
-                  <li className="px-3.5 py-4 text-center text-xs text-[#94A3B8]">
-                    ไม่พบโมดูลที่ตรงกับ &ldquo;{query}&rdquo;
-                  </li>
-                ) : (
-                  searchResults.map((item) => {
-                    const Icon = item.icon
-                    return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          onClick={() => handleSelectNav(item.path)}
-                          className="flex w-full items-start gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-[#1B253A]"
-                        >
-                          <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#38BDF8]" />
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold text-[#F8FAFC]">
-                              {item.title}
-                            </p>
-                            <p className="truncate text-[11px] text-[#94A3B8]">
-                              {item.description}
-                            </p>
-                          </div>
-                        </button>
-                      </li>
-                    )
-                  })
-                )}
-              </ul>
-            </div>
-          )}
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#263247] bg-[#0B0F19] text-[#38BDF8] sm:flex">
+            <ActiveIcon className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-[#F8FAFC]">
+              {activeItem.title}
+            </p>
+            <p className="hidden truncate text-[11px] text-[#94A3B8] md:block">
+              {activeItem.description}
+            </p>
+          </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-2.5">
+      {/* Right: Theme Toggle, Backend Status, Notifications, Profile */}
+      <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
         <Tooltip
           content={theme === 'dark' ? 'สลับเป็นโหมดสว่าง (Light)' : 'สลับเป็นโหมดมืด (Dark)'}
           position="bottom"

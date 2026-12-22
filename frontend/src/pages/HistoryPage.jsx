@@ -261,7 +261,11 @@ export function HistoryPage() {
 
         {loading && !useDemoView ? (
           <CardContent>
-            <LoadingState compact title="กำลังโหลดประวัติการวิเคราะห์..." />
+            <LoadingState
+              compact
+              variant="history"
+              title="กำลังโหลดประวัติการวิเคราะห์..."
+            />
           </CardContent>
         ) : filtered.length === 0 ? (
           <CardContent>
@@ -299,26 +303,33 @@ export function HistoryPage() {
                       }`}
                     >
                       <td
-                        className={`px-5 font-mono font-medium text-[#F8FAFC] ${
+                        className={`max-w-[180px] px-5 font-mono font-medium text-[#F8FAFC] sm:max-w-[240px] ${
                           settings.compactTables ? 'py-2.5' : 'py-3.5'
                         }`}
                       >
-                        {row.filename}
+                        <span
+                          title={row.filename}
+                          className="block truncate"
+                        >
+                          {row.filename}
+                        </span>
                       </td>
-                      <td className="px-4 font-mono text-[11px] text-[#94A3B8]">
+                      <td className="whitespace-nowrap px-4 font-mono text-[11px] text-[#94A3B8]">
                         {row.file_type}
                       </td>
-                      <td className="px-4 text-[#94A3B8]">{row.analysis_type}</td>
-                      <td className="px-4 font-mono tabular-nums text-[#94A3B8]">
+                      <td className="whitespace-nowrap px-4 text-[#94A3B8]">
+                        {row.analysis_type}
+                      </td>
+                      <td className="whitespace-nowrap px-4 font-mono tabular-nums text-[#94A3B8]">
                         {formatBytes(row.file_size)}
                       </td>
-                      <td className="px-4">
+                      <td className="whitespace-nowrap px-4">
                         <Badge variant={status.variant}>{status.label}</Badge>
                       </td>
-                      <td className="px-4 text-[11px] text-[#64748B]">
+                      <td className="whitespace-nowrap px-4 text-[11px] text-[#64748B]">
                         {formatTimestamp(row.created_at)}
                       </td>
-                      <td className="px-5 text-right">
+                      <td className="whitespace-nowrap px-5 text-right">
                         <div className="inline-flex items-center gap-1">
                           <Button
                             variant="ghost"
@@ -352,8 +363,8 @@ export function HistoryPage() {
       {selectedDetail && (
         <Card>
           <CardHeader
-            title={`รายละเอียดรายการ — ${selectedDetail.filename}`}
-            description="ข้อมูลการวิเคราะห์และผลลัพธ์ที่ถอดรหัสได้"
+            title="รายละเอียดรายการวิเคราะห์"
+            description={selectedDetail.filename}
             action={
               <Button
                 variant="secondary"
@@ -366,6 +377,12 @@ export function HistoryPage() {
             }
           />
           <CardContent className="space-y-4">
+            <div className="rounded-lg border border-[#263247] bg-[#0B0F19] p-3">
+              <p className="text-[11px] text-[#64748B]">ชื่อไฟล์เต็ม</p>
+              <p className="mt-1 break-all font-mono text-xs text-[#F8FAFC]">
+                {selectedDetail.filename}
+              </p>
+            </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-lg border border-[#263247] bg-[#0B0F19] p-3">
                 <p className="text-[11px] text-[#64748B]">รหัสรายการ (UUID)</p>

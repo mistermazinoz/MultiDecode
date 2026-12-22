@@ -1,18 +1,60 @@
-import { Suspense, useCallback, useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
 import { Sidebar } from '../components/navigation/Sidebar'
 import { Topbar } from '../components/navigation/Topbar'
 import { Breadcrumb } from '../components/navigation/Breadcrumb'
 import { LoadingState } from '../components/ui/LoadingState'
+import { RenderWakeNotice } from '../components/ui/RenderWakeNotice'
 import { useBackendHealth } from '../hooks/useBackendHealth'
 import { useLocalSettings } from '../hooks/useLocalSettings'
 import { useToast } from '../hooks/useToast'
+import { getNavItemByPath } from '../utils/navigation'
+
+const ROUTE_LOADER_META = {
+  '/': { code: 'OVERVIEW :: ANALYTICS_CORE', variant: 'overview' },
+  '/image-analysis': { code: 'IMAGE_FORENSICS :: PILLOW_LSB', variant: 'image' },
+  '/audio-analysis': { code: 'AUDIO_DSP :: LIBROSA_STFT', variant: 'audio' },
+  '/steganography': { code: 'STEGO_ENGINE :: BITPLANE_SCAN', variant: 'stego' },
+  '/cipher-decoder': { code: 'CIPHER_SUITE :: 9_CODECS', variant: 'cipher' },
+  '/file-forensics': { code: 'FILE_FORENSICS :: MAGIC_EOF', variant: 'forensics' },
+  '/history': { code: 'HISTORY_VAULT :: SUPABASE_DB', variant: 'history' },
+  '/settings': { code: 'SYSTEM_CONFIG :: PREFERENCES', variant: 'settings' },
+}
+
+const NOTICE_DISMISS_KEY = 'multidecode.renderNoticeDismissed.v1'
 
 export function DashboardLayout() {
+  const location = useLocation()
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [noticeDismissed, setNoticeDismissed] = useState(() => {
+    try {
+      return sessionStorage.getItem(NOTICE_DISMISS_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
   const { settings, updateSettings, resetSettings } = useLocalSettings()
   const { notify } = useToast()
+
+  const loaderDelayMs = Math.max(0, Number(settings.loaderDelayMs ?? 900))
+  // Start with current path ready so initial entry uses BootSplashScreen without double-loading
+  const [readyPath, setReadyPath] = useState(location.pathname)
+
+  useEffect(() => {
+    if (loaderDelayMs <= 0) return undefined
+    const timer = setTimeout(() => {
+      setReadyPath(location.pathname)
+    }, loaderDelayMs)
+    return () => clearTimeout(timer)
+  }, [location.pathname, loaderDelayMs])
+
+  const isRouteLoading = loaderDelayMs > 0 && readyPath !== location.pathname
+  const activeNav = getNavItemByPath(location.pathname)
+  const routeLoader = ROUTE_LOADER_META[location.pathname] || {
+    code: 'MULTIDECODE :: CORE_ENGINE',
+    variant: 'forensics',
+  }
 
   const [notifications, setNotifications] = useState(() => [
     {
@@ -77,6 +119,15 @@ export function DashboardLayout() {
     }
   }, [health, notify, settings.apiBaseUrl])
 
+  const handleDismissNotice = () => {
+    setNoticeDismissed(true)
+    try {
+      sessionStorage.setItem(NOTICE_DISMISS_KEY, '1')
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
   const handleMarkAllRead = () => {
     setNotifications((prev) => prev.map((item) => ({ ...item, read: true })))
   }
@@ -121,25 +172,47 @@ export function DashboardLayout() {
         />
         <Breadcrumb />
         <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 lg:px-6">
-          <Suspense
-            fallback={
+          {!noticeDismissed && (
+            <RenderWakeNotice onDismiss={handleDismissNotice} />
+          )}
+          {isRouteLoading ? (
+            <div className="mx-auto max-w-2xl py-6">
               <LoadingState
-                title="กำลังโหลดโมดูล..."
-                description="กำลังเตรียมพื้นที่ทำงานและเอนจินวิเคราะห์นิติวิทยาศาสตร์ดิจิทัล"
+                key={location.pathname}
+                title={`กำลังโหลดโมดูล: ${activeNav.title}`}
+                description={activeNav.description}
+                moduleCode={routeLoader.code}
+                variant={routeLoader.variant}
+                durationMs={loaderDelayMs}
               />
-            }
-          >
-            <Outlet
-              context={{
-                health,
-                onRefreshHealth: handleManualHealthCheck,
-                settings,
-                updateSettings,
-                resetSettings,
-                onToggleTheme: handleToggleTheme,
-              }}
-            />
-          </Suspense>
+            </div>
+          ) : (
+            <Suspense
+              fallback={
+                <div className="mx-auto max-w-2xl py-6">
+                  <LoadingState
+                    title={`กำลังโหลดโมดูล: ${activeNav.title}`}
+                    description={activeNav.description}
+                    moduleCode={routeLoader.code}
+                    variant={routeLoader.variant}
+                  />
+                </div>
+              }
+            >
+              <div key={location.pathname} className="animate-md-fade-up">
+                <Outlet
+                  context={{
+                    health,
+                    onRefreshHealth: handleManualHealthCheck,
+                    settings,
+                    updateSettings,
+                    resetSettings,
+                    onToggleTheme: handleToggleTheme,
+                  }}
+                />
+              </div>
+            </Suspense>
+          )}
         </main>
       </div>
     </div>

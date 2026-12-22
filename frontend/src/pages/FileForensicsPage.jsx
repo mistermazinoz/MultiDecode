@@ -152,6 +152,8 @@ export function FileForensicsPage() {
 
       {isLoading ? (
         <LoadingState
+          variant="forensics"
+          moduleCode="FILE_FORENSICS :: MAGIC_EOF"
           title="กำลังตรวจสอบ Magic Bytes, ค่า Entropy และเครื่องหมายท้ายไฟล์..."
           description="วิเคราะห์โครงสร้างไบนารีแบบปลอดภัยบน FastAPI"
         />

@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Eye,
   Moon,
+  Play,
   RefreshCw,
   RotateCcw,
   Save,
@@ -11,11 +12,13 @@ import {
   Shield,
   SlidersHorizontal,
   Sun,
+  Timer,
 } from 'lucide-react'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card, CardContent, CardHeader } from '../components/ui/Card'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
+import { LOADER_VARIANTS } from '../components/ui/loaderVariants'
 import { LoadingState } from '../components/ui/LoadingState'
 import { useToast } from '../hooks/useToast'
 import { formatTimestamp } from '../utils/formatters'
@@ -31,6 +34,28 @@ export function SettingsPage() {
   const [urlError, setUrlError] = useState('')
   const [confirmResetOpen, setConfirmResetOpen] = useState(false)
   const [previewLoader, setPreviewLoader] = useState(false)
+  const [previewReplayKey, setPreviewReplayKey] = useState(0)
+  const [previewVariant, setPreviewVariant] = useState('image')
+
+  const currentDelayMs = Number(settings.loaderDelayMs ?? 900)
+  const currentSplashMs = Number(settings.bootSplashMs ?? 2200)
+
+  const DELAY_PRESETS = [
+    { label: 'ปิด', ms: 0 },
+    { label: 'เร็ว', ms: 600 },
+    { label: 'พอดี', ms: 900 },
+    { label: 'โชว์ลูกเล่น', ms: 1500 },
+    { label: 'ช้า', ms: 2500 },
+  ]
+
+  const handleReplayPreview = () => {
+    setPreviewLoader(true)
+    setPreviewReplayKey((prev) => prev + 1)
+  }
+
+  const handleReplaySplash = () => {
+    window.dispatchEvent(new Event('multidecode:replay-splash'))
+  }
 
   const handleSaveConnection = (event) => {
     event.preventDefault()
@@ -290,26 +315,160 @@ export function SettingsPage() {
               />
             </label>
 
+            {/* ตั้งเวลาหน่วงหน้าโหลดโมดูล */}
             <div className="border-t border-[#263247] pt-4">
-              <Button
-                variant="secondary"
-                size="sm"
-                className="w-full"
-                onClick={() => setPreviewLoader((prev) => !prev)}
-              >
-                <Eye className="h-3.5 w-3.5 text-[#38BDF8]" />
-                {previewLoader ? 'ซ่อนตัวอย่างหน้าโหลดโมดูล' : 'ดูตัวอย่างหน้าโหลดโมดูล'}
-              </Button>
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="loader-delay-range"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]"
+                >
+                  <Timer className="h-3.5 w-3.5 text-[#38BDF8]" />
+                  เวลาหน่วงหน้าโหลดโมดูล
+                </label>
+                <span className="rounded border border-[#38BDF8]/30 bg-[#38BDF8]/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#38BDF8]">
+                  {currentDelayMs === 0
+                    ? 'ปิด (0 ms)'
+                    : `${(currentDelayMs / 1000).toFixed(1)} วินาที`}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-[#94A3B8]">
+                กำหนดเวลาแสดงหน้าโหลดรอเมื่อสลับโมดูลหรือเปิดหน้าเว็บ (0 – 3,000 ms)
+              </p>
+
+              <input
+                id="loader-delay-range"
+                type="range"
+                min={0}
+                max={3000}
+                step={100}
+                value={currentDelayMs}
+                onChange={(e) =>
+                  updateSettings({ loaderDelayMs: Number(e.target.value) })
+                }
+                className="mt-2.5 w-full cursor-pointer accent-[#38BDF8]"
+              />
+
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {DELAY_PRESETS.map((preset) => (
+                  <button
+                    key={preset.ms}
+                    type="button"
+                    onClick={() => updateSettings({ loaderDelayMs: preset.ms })}
+                    className={`cursor-pointer rounded-md border px-2 py-1 font-mono text-[10px] font-medium transition-colors ${
+                      currentDelayMs === preset.ms
+                        ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#38BDF8]'
+                        : 'border-[#263247] bg-[#0B0F19] text-[#94A3B8] hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    {preset.label} ({preset.ms}ms)
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-3">
+                <p className="mb-1.5 text-[11px] text-[#94A3B8]">
+                  เลือกสไตล์โมดูลที่ต้องการดูตัวอย่าง (8 สไตล์ไม่ซ้ำกัน):
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {Object.entries(LOADER_VARIANTS).map(([key, item]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        setPreviewVariant(key)
+                        setPreviewLoader(true)
+                        setPreviewReplayKey((prev) => prev + 1)
+                      }}
+                      className={`cursor-pointer rounded-md border px-2 py-1 text-[10px] font-medium transition-colors ${
+                        previewVariant === key && previewLoader
+                          ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#38BDF8]'
+                          : 'border-[#263247] bg-[#0B0F19] text-[#94A3B8] hover:text-[#F8FAFC]'
+                      }`}
+                    >
+                      {item.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={handleReplayPreview}
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  เล่นตัวอย่างโมดูล
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setPreviewLoader((prev) => !prev)}
+                >
+                  <Eye className="h-3.5 w-3.5 text-[#38BDF8]" />
+                  {previewLoader ? 'ซ่อนตัวอย่าง' : 'เปิด/ปิดตัวอย่าง'}
+                </Button>
+              </div>
+            </div>
+
+            {/* ตั้งเวลาหน้าโหลดเข้าเว็บเต็มจอ (Intro Splash) */}
+            <div className="border-t border-[#263247] pt-4">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="boot-splash-range"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]"
+                >
+                  <Timer className="h-3.5 w-3.5 text-[#8B5CF6]" />
+                  หน้าโหลดเข้าเว็บ (Intro Splash)
+                </label>
+                <span className="rounded border border-[#8B5CF6]/35 bg-[#8B5CF6]/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#A78BFA]">
+                  {currentSplashMs === 0
+                    ? 'ปิด (0 ms)'
+                    : `${(currentSplashMs / 1000).toFixed(1)} วินาที`}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-[#94A3B8]">
+                หน้าจอโหลดเต็มจอก่อนเข้าสู่ MultiDecode (กดข้ามได้ตลอดด้วยปุ่ม Skip หรือ Esc)
+              </p>
+              <input
+                id="boot-splash-range"
+                type="range"
+                min={0}
+                max={4000}
+                step={200}
+                value={currentSplashMs}
+                onChange={(e) =>
+                  updateSettings({ bootSplashMs: Number(e.target.value) })
+                }
+                className="mt-2.5 w-full cursor-pointer accent-[#8B5CF6]"
+              />
+              <div className="mt-2.5">
+                <Button
+                  variant="accent"
+                  size="sm"
+                  className="w-full"
+                  onClick={handleReplaySplash}
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  เล่นหน้าโหลดเข้าเว็บ (Intro Splash)
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
       </div>
 
       {previewLoader && (
-        <LoadingState
-          title="กำลังโหลดโมดูลนิติวิทยาศาสตร์..."
-          description="ตัวอย่างหน้าจอโหลดโมดูลพร้อมวงแหวนสแกน แถบ Magic Bytes และสถานะการทำงาน"
-        />
+        <div className="mx-auto max-w-2xl">
+          <LoadingState
+            key={`${previewVariant}-${previewReplayKey}`}
+            variant={previewVariant}
+            title={`กำลังโหลดโมดูล: ${LOADER_VARIANTS[previewVariant]?.name || ''}`}
+            description="หน้าโหลดย่อยแบบเฉพาะทาง แตกต่างกันในแต่ละโมดูลและแตกต่างจากหน้าโหลดหลัก"
+            moduleCode={LOADER_VARIANTS[previewVariant]?.badge}
+            durationMs={currentDelayMs > 0 ? currentDelayMs : 1500}
+          />
+        </div>
       )}
 
       <Card>

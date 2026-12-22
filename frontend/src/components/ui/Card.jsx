@@ -27,7 +27,9 @@ export function CardHeader({
           {badge}
         </div>
         {description && (
-          <p className="mt-1 text-xs text-[#94A3B8]">{description}</p>
+          <p className="mt-1 break-words text-xs text-[#94A3B8] [overflow-wrap:anywhere]">
+            {description}
+          </p>
         )}
       </div>
       {action && <div className="shrink-0">{action}</div>}
