@@ -20,6 +20,9 @@ from app.utils.file_security import (
 ALLOWED_IMAGE_EXTENSIONS = ("png", "jpg", "jpeg", "bmp", "tiff", "webp")
 ALLOWED_PILLOW_FORMATS = {"PNG", "JPEG", "BMP", "TIFF", "WEBP"}
 
+# Guard against decompression bomb / pixel-flood DoS attacks (max 25 megapixels)
+Image.MAX_IMAGE_PIXELS = 25_000_000
+
 _PRINTABLE_SEQ_RE = re.compile(r"[\x20-\x7e\t\r\n]{6,}")
 
 
@@ -106,6 +109,11 @@ def _open_verified_image(data: bytes, ext: str) -> tuple[Image.Image, dict[str, 
                 return copied, meta
         except HTTPException:
             raise
+        except Image.DecompressionBombError as exc:
+            raise HTTPException(
+                status_code=400,
+                detail="ขนาดพิกเซลของภาพสูงเกินขีดจำกัดความปลอดภัย (ป้องกัน Decompression Bomb)",
+            ) from exc
         except (UnidentifiedImageError, OSError, ValueError) as exc:
             raise HTTPException(
                 status_code=400,

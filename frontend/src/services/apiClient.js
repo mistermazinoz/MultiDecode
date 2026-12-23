@@ -33,8 +33,10 @@ export async function apiRequest(path, options = {}) {
   try {
     const response = await fetch(url, {
       method: options.method || 'GET',
+      credentials: 'include',
       headers: {
         Accept: 'application/json',
+        'X-Requested-With': 'MultiDecode-Client',
         ...(options.headers || {}),
       },
       body: options.body,

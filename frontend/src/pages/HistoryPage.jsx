@@ -144,10 +144,13 @@ export function HistoryPage() {
         variant: 'success',
       })
     } catch (err) {
+      const isAuthErr = err.status === 401 || err.status === 403
       notify({
-        title: 'ลบรายการไม่สำเร็จ',
-        description: err.message,
-        variant: 'error',
+        title: isAuthErr ? 'ต้องใช้สิทธิ์ผู้ดูแลระบบ (Admin)' : 'ลบรายการไม่สำเร็จ',
+        description: isAuthErr
+          ? `${err.message} — ไปที่หน้า “ตั้งค่าระบบ” เพื่อเข้าสู่ระบบผู้ดูแลก่อน`
+          : err.message,
+        variant: isAuthErr ? 'warning' : 'error',
       })
     } finally {
       setDeleteTarget(null)

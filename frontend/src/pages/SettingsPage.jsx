@@ -1,8 +1,11 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import {
   CheckCircle2,
   Eye,
+  KeyRound,
+  Lock,
+  LogOut,
   Moon,
   Play,
   RefreshCw,
@@ -10,6 +13,7 @@ import {
   Save,
   Server,
   Shield,
+  ShieldAlert,
   SlidersHorizontal,
   Sun,
   Timer,
@@ -21,6 +25,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { LOADER_VARIANTS } from '../components/ui/loaderVariants'
 import { LoadingState } from '../components/ui/LoadingState'
 import { useToast } from '../hooks/useToast'
+import { apiRequest } from '../services/apiClient'
 import { formatTimestamp } from '../utils/formatters'
 
 export function SettingsPage() {
@@ -36,6 +41,104 @@ export function SettingsPage() {
   const [previewLoader, setPreviewLoader] = useState(false)
   const [previewReplayKey, setPreviewReplayKey] = useState(0)
   const [previewVariant, setPreviewVariant] = useState('image')
+
+  // Admin Session & Security Events state (verified strictly by Backend)
+  const [authState, setAuthState] = useState({
+    authenticated: false,
+    role: 'guest',
+    admin_auth_configured: false,
+  })
+  const [accessKeyInput, setAccessKeyInput] = useState('')
+  const [authLoading, setAuthLoading] = useState(false)
+  const [securityEvents, setSecurityEvents] = useState([])
+
+  const fetchSecurityEvents = useCallback(async () => {
+    try {
+      const { data } = await apiRequest('/api/security/events?limit=15')
+      setSecurityEvents(data.events || [])
+    } catch {
+      setSecurityEvents([])
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    apiRequest('/api/auth/me')
+      .then(({ data }) => {
+        if (cancelled) return
+        setAuthState(data)
+        if (data?.authenticated) {
+          apiRequest('/api/security/events?limit=15')
+            .then((res) => {
+              if (!cancelled) setSecurityEvents(res.data?.events || [])
+            })
+            .catch(() => {})
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [settings.apiBaseUrl])
+
+  const handleAdminLogin = async (event) => {
+    event.preventDefault()
+    if (!accessKeyInput.trim()) return
+    setAuthLoading(true)
+    try {
+      const { data } = await apiRequest('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ access_key: accessKeyInput }),
+      })
+      setAccessKeyInput('')
+      setAuthState({
+        authenticated: Boolean(data.authenticated),
+        role: data.role || 'admin',
+        admin_auth_configured: true,
+      })
+      await fetchSecurityEvents()
+      notify({
+        title: 'เข้าสู่ระบบผู้ดูแลสำเร็จ',
+        description: 'สร้าง HttpOnly Session Cookie แล้ว สามารถลบประวัติและดู Security Log ได้',
+        variant: 'success',
+      })
+    } catch (err) {
+      notify({
+        title: 'เข้าสู่ระบบไม่สำเร็จ',
+        description: err.message || 'รหัสผู้ดูแลไม่ถูกต้อง',
+        variant: 'error',
+      })
+    } finally {
+      setAuthLoading(false)
+    }
+  }
+
+  const handleAdminLogout = async () => {
+    setAuthLoading(true)
+    try {
+      await apiRequest('/api/auth/logout', { method: 'POST' })
+      setAuthState((prev) => ({
+        ...prev,
+        authenticated: false,
+        role: 'guest',
+      }))
+      setSecurityEvents([])
+      notify({
+        title: 'ออกจากระบบผู้ดูแลแล้ว',
+        description: 'เพิกถอน Session และลบ Cookie เรียบร้อย',
+        variant: 'info',
+      })
+    } catch (err) {
+      notify({
+        title: 'ออกจากระบบไม่สำเร็จ',
+        description: err.message,
+        variant: 'error',
+      })
+    } finally {
+      setAuthLoading(false)
+    }
+  }
 
   const currentDelayMs = Number(settings.loaderDelayMs ?? 900)
   const currentSplashMs = Number(settings.bootSplashMs ?? 2200)
@@ -470,6 +573,133 @@ export function SettingsPage() {
           />
         </div>
       )}
+
+      {/* การควบคุมสิทธิ์ผู้ดูแลระบบและบันทึกความปลอดภัย */}
+      <Card>
+        <CardHeader
+          title="สิทธิ์ผู้ดูแลระบบและความปลอดภัย (Admin Access Control)"
+          description="ปกป้องคำสั่งลบประวัติ (DELETE /api/history/{id}) และบันทึกความปลอดภัย (Security Events) ด้วย HttpOnly Cookie + ป้องกัน Brute Force"
+          badge={
+            <Badge
+              variant={authState.authenticated ? 'success' : 'neutral'}
+              dot
+            >
+              {authState.authenticated ? 'ผู้ดูแลระบบ (Admin)' : 'โหมดผู้เยี่ยมชม (Read/Analyze)'}
+            </Badge>
+          }
+        />
+        <CardContent className="space-y-4">
+          {authState.authenticated ? (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#22C55E]/35 bg-[#22C55E]/10 px-4 py-3">
+                <div className="flex items-center gap-2.5 text-xs text-[#BBF7D0]">
+                  <Lock className="h-4 w-4 shrink-0 text-[#22C55E]" />
+                  <span>
+                    ยืนยันตัวตนผู้ดูแลแล้วผ่าน <strong className="text-[#F8FAFC]">HttpOnly Session Cookie</strong>
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={fetchSecurityEvents}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    รีเฟรช Security Log
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={handleAdminLogout}
+                    disabled={authLoading}
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    ออกจากระบบ
+                  </Button>
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
+                  <ShieldAlert className="h-3.5 w-3.5 text-[#38BDF8]" />
+                  บันทึกเหตุการณ์ความปลอดภัยล่าสุด ({securityEvents.length})
+                </p>
+                {securityEvents.length === 0 ? (
+                  <p className="rounded-lg border border-[#263247] bg-[#0B0F19] px-4 py-3 text-xs text-[#94A3B8]">
+                    ยังไม่พบเหตุการณ์ผิดปกติในเซสชันนี้
+                  </p>
+                ) : (
+                  <div className="max-h-56 divide-y divide-[#263247] overflow-y-auto rounded-lg border border-[#263247] bg-[#0B0F19]">
+                    {securityEvents.map((ev) => (
+                      <div
+                        key={ev.id}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-[11px]"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Badge
+                            variant={
+                              ev.severity === 'high' || ev.severity === 'critical'
+                                ? 'error'
+                                : ev.severity === 'medium'
+                                  ? 'warning'
+                                  : 'neutral'
+                            }
+                          >
+                            {ev.event_type}
+                          </Badge>
+                          <span className="truncate text-[#F8FAFC]">
+                            {ev.message}
+                          </span>
+                        </div>
+                        <span className="shrink-0 font-mono text-[10px] text-[#64748B]">
+                          {ev.client_ip} · {formatTimestamp(ev.timestamp)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <form
+              onSubmit={handleAdminLogin}
+              className="flex flex-col gap-3 sm:flex-row sm:items-end"
+            >
+              <div className="flex-1">
+                <label
+                  htmlFor="admin-access-key"
+                  className="block text-xs font-semibold text-[#F8FAFC]"
+                >
+                  รหัสผู้ดูแลระบบ (ADMIN_ACCESS_KEY)
+                </label>
+                <input
+                  id="admin-access-key"
+                  type="password"
+                  autoComplete="current-password"
+                  value={accessKeyInput}
+                  onChange={(e) => setAccessKeyInput(e.target.value)}
+                  placeholder="กรอกรหัสผู้ดูแลเพื่อปลดล็อกการลบประวัติและดู Security Log"
+                  className="mt-1.5 h-9 w-full rounded-lg border border-[#263247] bg-[#0B0F19] px-3 font-mono text-xs text-[#F8FAFC] focus:border-[#38BDF8] focus:outline-none"
+                />
+                {!authState.admin_auth_configured && (
+                  <p className="mt-1 text-[11px] text-[#F59E0B]">
+                    หมายเหตุ: ยังไม่ได้กำหนด ADMIN_ACCESS_KEY บนเซิร์ฟเวอร์ ระบบจึงล็อกสิทธิ์ลบประวัติไว้โดยอัตโนมัติ (Fail-Closed)
+                  </p>
+                )}
+              </div>
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                disabled={authLoading || !accessKeyInput.trim()}
+              >
+                <KeyRound className="h-4 w-4" />
+                {authLoading ? 'กำลังตรวจสอบ...' : 'เข้าสู่ระบบผู้ดูแล'}
+              </Button>
+            </form>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader

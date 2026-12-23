@@ -11,6 +11,8 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from app.main import app
+from app.security.auth import reset_auth_security_state
+from app.security.rate_limit import reset_rate_limiter
 from app.services.cipher_service import MORSE_ENCODE_MAP
 
 client = TestClient(app)
@@ -22,6 +24,10 @@ def isolate_from_live_database(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("SUPABASE_URL", raising=False)
     monkeypatch.delenv("SUPABASE_SECRET_KEY", raising=False)
+    monkeypatch.setenv("ADMIN_ACCESS_KEY", "unit-test-admin-secret-2026")
+    reset_rate_limiter()
+    reset_auth_security_state()
+    client.cookies.clear()
 
 
 def _make_lsb_png(secret_message: str) -> bytes:
@@ -302,6 +308,17 @@ def test_history_and_dashboard_lifecycle():
     detail = client.get(f"/api/history/{first_id}")
     assert detail.status_code == 200
     assert detail.json()["id"] == first_id
+
+    # Unauthenticated delete must be blocked (401)
+    unauth_delete = client.delete(f"/api/history/{first_id}")
+    assert unauth_delete.status_code == 401
+
+    # Authenticate as Admin via HttpOnly session cookie
+    login = client.post(
+        "/api/auth/login",
+        json={"access_key": "unit-test-admin-secret-2026"},
+    )
+    assert login.status_code == 200
 
     deleted = client.delete(f"/api/history/{first_id}")
     assert deleted.status_code == 200

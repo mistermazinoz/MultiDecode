@@ -14,6 +14,8 @@ from typing import Iterator, Sequence
 
 from fastapi import HTTPException, UploadFile
 
+from app.security.audit_logger import log_security_event
+
 DEFAULT_MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_SIZE_MB", "25"))
 DEFAULT_PROCESSING_TIMEOUT_SEC = int(os.getenv("PROCESSING_TIMEOUT_SECONDS", "30"))
 
@@ -82,6 +84,17 @@ async def read_validated_upload(
     max_mb: int = DEFAULT_MAX_UPLOAD_MB,
 ) -> tuple[str, bytes]:
     """Read an UploadFile safely with extension, magic-byte fallback, and strict size limit."""
+    raw_name = file.filename or ""
+    if ".." in raw_name or "/" in raw_name or "\\" in raw_name:
+        log_security_event(
+            event_type="path_traversal_attempt",
+            severity="high",
+            endpoint="upload",
+            method="POST",
+            message="Sanitized path traversal pattern in uploaded filename.",
+            details={"raw_filename_length": len(raw_name)},
+        )
+
     safe_name = sanitize_filename(file.filename)
     ext = get_extension(safe_name)
     normalized_allowed = (
@@ -93,6 +106,14 @@ async def read_validated_upload(
     # Reject explicitly disallowed extensions immediately (e.g. .exe, .sh) before reading body
     if normalized_allowed is not None and ext and ext not in normalized_allowed:
         await file.close()
+        log_security_event(
+            event_type="invalid_upload",
+            severity="medium",
+            endpoint="upload",
+            method="POST",
+            message=f"Rejected disallowed file extension '.{ext}'.",
+            details={"extension": ext},
+        )
         allowed_str = ", ".join(sorted(e.upper() for e in normalized_allowed))
         raise HTTPException(
             status_code=400,
